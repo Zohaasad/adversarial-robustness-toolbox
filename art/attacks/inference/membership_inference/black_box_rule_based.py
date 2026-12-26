@@ -78,7 +78,7 @@ class MembershipInferenceBlackBoxRuleBased(MembershipInferenceAttack):
         else:
             probabilities = False
 
-        y = check_and_transform_label_format(y, nb_classes=len(np.unique(y)), return_one_hot=True)
+        y = check_and_transform_label_format(y, nb_classes=self.estimator.nb_classes, return_one_hot=True)
         if y is None:
             raise ValueError("None value detected.")
         if y.shape[0] != x.shape[0]:  # pragma: no cover
@@ -92,8 +92,9 @@ class MembershipInferenceBlackBoxRuleBased(MembershipInferenceAttack):
             if y_pred.shape[1] == 2:
                 pred_prob = np.max(y_pred, axis=1)
                 prob = np.zeros((predicted_class.shape[0], 2))
-                prob[:, predicted_class] = pred_prob
-                prob[:, np.ones_like(predicted_class) - predicted_class] = np.ones_like(pred_prob) - pred_prob
+                rows = np.arange(predicted_class.shape[0])
+                prob[rows, predicted_class] = pred_prob
+                prob[rows, 1 - predicted_class] = 1 - pred_prob
             else:
                 # simply returns probability 1 for the predicted class and 0 for the other class
                 prob_none = check_and_transform_label_format(predicted_class, nb_classes=2, return_one_hot=True)

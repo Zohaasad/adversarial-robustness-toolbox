@@ -21,6 +21,9 @@ import logging
 import numpy as np
 import pytest
 
+from sklearn.datasets import load_iris
+from sklearn.linear_model import LogisticRegression
+from art.estimators.classification import SklearnClassifier
 from art.attacks.inference.membership_inference.black_box_rule_based import (
     MembershipInferenceBlackBoxRuleBased,
 )
@@ -99,3 +102,28 @@ def backend_check_probabilities(pred, prob):
     assert prob.shape[1] == 2
     assert np.all(np.sum(prob, axis=1) == 1)
     assert np.all(np.argmax(prob, axis=1) == pred.astype(int))
+
+
+@pytest.mark.skip_framework("tensorflow", "keras", "kerastf", "pytorch", "mxnet", "huggingface")
+def test_rule_based_index_labels_missing_classes(art_warning):
+    try:
+        x, y = load_iris(return_X_y=True)
+        attack = MembershipInferenceBlackBoxRuleBased(SklearnClassifier(LogisticRegression(max_iter=500).fit(x, y)))
+        np.testing.assert_array_equal(attack.infer(x[100:], y[100:]), attack.infer(x, y)[100:])
+    except ARTTestException as e:
+        art_warning(e)
+
+
+@pytest.mark.skip_framework("tensorflow", "keras", "kerastf", "pytorch", "mxnet", "huggingface")
+def test_rule_based_binary_probabilities(art_warning):
+    try:
+        x, y = load_iris(return_X_y=True)
+        x, y = x[:100], y[:100]
+        attack = MembershipInferenceBlackBoxRuleBased(SklearnClassifier(LogisticRegression().fit(x, y)))
+        prob = attack.infer(x, y, probabilities=True)
+        assert prob.shape == (100, 2)
+        np.testing.assert_allclose(prob.max(axis=1), attack.estimator.predict(x).max(axis=1))
+        np.testing.assert_allclose(prob.sum(axis=1), 1)
+        np.testing.assert_array_equal(prob.argmax(axis=1), attack.infer(x, y))
+    except ARTTestException as e:
+        art_warning(e)
